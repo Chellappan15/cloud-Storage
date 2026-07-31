@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import Octicons from '@react-native-vector-icons/octicons';
 import { router } from 'expo-router';
+import { AddUser, LoginUser, UserAuthDetails } from '../apiservices/api-services';
 
 const { width } = Dimensions.get('window');
 
@@ -23,6 +24,37 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const login = async () => {
+    router.replace("/(tabs)")
+    // if (email != "" && password != "") {
+    //   const userDetails: Partial<UserAuthDetails> = {
+    //     UserEmail: email,
+    //     Password: password
+    //   }
+    //   const { Status, Message } = await LoginUser(userDetails);
+    //   if (Status) {
+    //   } else {
+    //     console.log(Message)
+    //   }
+    // }
+  }
+
+  const addUser = async () => {
+    if (email != "" && password != "" && name != "") {
+      const userDetails: UserAuthDetails = {
+        UserEmail: email,
+        Password: password,
+        Name: name
+      }
+      const { Status, Message } = await AddUser(userDetails);
+      if (Status) {
+        router.replace("/(tabs)")
+      } else {
+        console.log(Message)
+      }
+    }
+  }
 
   return (
     <LinearGradientView style={styles.container}>
@@ -117,7 +149,11 @@ export default function AuthScreen() {
 
               {/* Action Button */}
               <TouchableOpacity style={styles.submitButton} activeOpacity={0.8} onPress={() => {
-                router.replace("/(tabs)")
+                if (isLogin) {
+                  login()
+                } else {
+                  addUser()
+                }
               }}>
                 <Text style={styles.submitButtonText}>
                   {isLogin ? 'GET STARTED' : 'CREATE ACCOUNT'}

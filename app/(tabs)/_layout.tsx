@@ -6,6 +6,7 @@ export default function _Layout() {
     <SafeAreaView style={{flex: 1, backgroundColor: "#1A1B2F"}}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="[folderView]" />
       </Stack>
     </SafeAreaView>
   )

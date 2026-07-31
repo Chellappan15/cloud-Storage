@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     View,
@@ -6,8 +6,14 @@ import {
     Text,
     ScrollView,
     TouchableOpacity,
+    Modal,
+    Button
 } from 'react-native';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
+import { router } from 'expo-router';
+import {PickFile, SelectedFileDetails} from '../../utils/FilePicker';
+import { UserFilesDetails, UserFolderDetails } from '../../types/types';
+import { FetchFilesAndFolder } from '../../apiservices/api-services';
 
 type FileItem = {
     id: string;
@@ -32,136 +38,222 @@ const UploadedFilesAndFolders = () => {
         { id: 'f3', name: 'Invoices', path: '/Invoices', accent: '#8B5CF6' },
     ];
 
-    const files: FileItem[] = [
-        { id: 'file1', name: 'report.pdf', path: '/Projects/report.pdf', size: '1.2 MB', icon: 'picture-as-pdf', accent: '#FF007F' },
-        { id: 'file2', name: 'photo.jpg', path: '/Images/photo.jpg', size: '350 KB', icon: 'image', accent: '#6C63FF' },
-        { id: 'file3', name: 'notes.txt', path: '/Projects/notes.txt', size: '18 KB', icon: 'description', accent: '#22C55E' },
-    ];
+    // const files: FileItem[] = [
+    //     { id: 'file1', name: 'report.pdf', path: '/Projects/report.pdf', size: '1.2 MB', icon: 'picture-as-pdf', accent: '#FF007F' },
+    //     { id: 'file2', name: 'photo.jpg', path: '/Images/photo.jpg', size: '350 KB', icon: 'image', accent: '#6C63FF' },
+    //     { id: 'file3', name: 'notes.txt', path: '/Projects/notes.txt', size: '18 KB', icon: 'description', accent: '#22C55E' },
+    // ];
+    // Fetch files details
+    const [userFiles, setUserFiles] = useState<UserFilesDetails[]>([]);
+    const [userFolders, setUserFolders] = useState<UserFolderDetails[]>([]);
 
     const loading = false;
-    const totalFiles = files.length;
-    const totalFolders = folders.length;
+    // const totalFiles = userFiles.length;
+    // const totalFolders = folders.length;
+
+
+    useEffect(() => {
+        const fetchDetails = async() => {
+            const {status, message, data} = await FetchFilesAndFolder("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImNoZWxsYXBwYW4xMzVAZ21haWwuY29tIiwiaXNzIjoiY2xvdWRfc3RvcmFnZSIsInN1YiI6InVzZXJfYXV0aCIsImV4cCI6MTc4NTU4NjIzNSwiaWF0IjoxNzg1NDk5ODM1fQ.ESq10YoasDo0OJ1J36OlXXR8dGwS800bsvXNO1TnZ94");
+
+            if (status) {
+                console.log("Data: ", data)
+                setUserFiles(data?.files ?? []);
+                setUserFolders(data?.folders ?? []);
+            } else {
+                console.log(message);
+            }
+        }
+        fetchDetails();
+    }, []);
+
+    // File upload
+    const [modalVisible, setModalVisible] = useState(false);
+    const [asset, setAsset] = useState<SelectedFileDetails | null>(null);
 
     return (
-        <View style={styles.screen}>
-            {loading ? (
-                <View style={styles.centerContent}>
-                    <View style={styles.loadingRing}>
-                        <ActivityIndicator size="large" color="#6C63FF" />
+        <>
+            <View style={styles.screen}>
+                {loading ? (
+                    <View style={styles.centerContent}>
+                        <View style={styles.loadingRing}>
+                            <ActivityIndicator size="large" color="#6C63FF" />
+                        </View>
+                        <Text style={styles.loadingTitle}>Syncing your cloud</Text>
+                        <Text style={styles.loadingText}>Preparing folders and recent uploads.</Text>
                     </View>
-                    <Text style={styles.loadingTitle}>Syncing your cloud</Text>
-                    <Text style={styles.loadingText}>Preparing folders and recent uploads.</Text>
-                </View>
-            ) : (
-                <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-                    <View style={styles.heroCard}>
-                        <View style={styles.heroTopRow}>
-                            <View style={styles.heroBadge}>
-                                <MaterialIcons name="cloud" size={18} color="#FFF" />
-                                <Text style={styles.heroBadgeText}>Cloud Hub</Text>
-                            </View>
-                            <View style={styles.heroPill}>
-                                <Text style={styles.heroPillText}>Live</Text>
-                            </View>
-                        </View>
-
-                        <Text style={styles.heroTitle}>Your storage, styled.</Text>
-                        <Text style={styles.heroSubtitle}>
-                            A sharper view of your folders, uploads, and recent files in one place.
-                        </Text>
-
-                        <View style={styles.heroActions}>
-                            <TouchableOpacity style={styles.primaryAction} activeOpacity={0.85}>
-                                <MaterialIcons name="folder-open" size={18} color="#FFF" />
-                                <Text style={styles.primaryActionText}>Open folders</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.secondaryAction} activeOpacity={0.85}>
-                                <MaterialIcons name="file-upload" size={18} color="#FFF" />
-                                <Text style={styles.secondaryActionText}>Upload</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    <View style={styles.statsRow}>
-                        <View style={styles.statCard}>
-                            <Text style={styles.statValue}>{totalFolders}</Text>
-                            <Text style={styles.statLabel}>Folders</Text>
-                        </View>
-                        <View style={styles.statCard}>
-                            <Text style={styles.statValue}>{totalFiles}</Text>
-                            <Text style={styles.statLabel}>Files</Text>
-                        </View>
-                        <View style={styles.statCardAccent}>
-                            <Text style={styles.statValueAccent}>98%</Text>
-                            <Text style={styles.statLabelLight}>Synced</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>Folders</Text>
-                        <Text style={styles.sectionMeta}>Organized spaces</Text>
-                    </View>
-
-                    {folders.length > 0 ? (
-                        <View style={styles.listGroup}>
-                            {folders.map((item) => (
-                                <View key={item.id} style={styles.folderCard}>
-                                    <View style={[styles.folderIconWrap, { backgroundColor: item.accent }]}>
-                                        <MaterialIcons name="folder" size={20} color="#FFF" />
-                                    </View>
-                                    <View style={styles.cardBody}>
-                                        <Text style={styles.itemTitle}>{item.name}</Text>
-                                        <Text style={styles.itemSubtitle}>{item.path}</Text>
-                                    </View>
-                                    <MaterialIcons name="chevron-right" size={22} color="#A0A0B0" />
+                ) : (
+                    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+                        <View style={styles.heroCard}>
+                            <View style={styles.heroTopRow}>
+                                <View style={styles.heroBadge}>
+                                    <MaterialIcons name="cloud" size={18} color="#FFF" />
+                                    <Text style={styles.heroBadgeText}>Cloud Hub</Text>
                                 </View>
-                            ))}
-                        </View>
-                    ) : (
-                        <View style={styles.emptyState}>
-                            <View style={styles.emptyIconWrap}>
-                                <MaterialIcons name="folder-off" size={22} color="#FFF" />
+                                <View style={styles.heroPill}>
+                                    <Text style={styles.heroPillText}>Live</Text>
+                                </View>
                             </View>
-                            <Text style={styles.emptyTitle}>No folders yet</Text>
-                            <Text style={styles.emptyText}>Create a folder to start organizing your files.</Text>
+
+                            <Text style={styles.heroTitle}>Your storage, styled.</Text>
+                            <Text style={styles.heroSubtitle}>
+                                A sharper view of your folders, uploads, and recent files in one place.
+                            </Text>
+
+                            <View style={styles.heroActions}>
+                                <TouchableOpacity style={styles.primaryAction} activeOpacity={0.85}>
+                                    <MaterialIcons name="folder-open" size={18} color="#FFF" />
+                                    <Text style={styles.primaryActionText}>Open folders</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={styles.secondaryAction} activeOpacity={0.85} onPress={() => setModalVisible(true)}>
+                                    <MaterialIcons name="file-upload" size={18} color="#FFF" />
+                                    <Text style={styles.secondaryActionText}>Upload</Text>
+                                </TouchableOpacity>
+                            </View>
                         </View>
-                    )}
 
-                    <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>Recent uploads</Text>
-                        <Text style={styles.sectionMeta}>Latest activity</Text>
-                    </View>
+                        <View style={styles.statsRow}>
+                            <View style={styles.statCard}>
+                                <Text style={styles.statValue}>{userFiles.length}</Text>
+                                <Text style={styles.statLabel}>Folders</Text>
+                            </View>
+                            <View style={styles.statCard}>
+                                <Text style={styles.statValue}>{userFolders.length}</Text>
+                                <Text style={styles.statLabel}>Files</Text>
+                            </View>
+                            <View style={styles.statCardAccent}>
+                                <Text style={styles.statValueAccent}>98%</Text>
+                                <Text style={styles.statLabelLight}>Synced</Text>
+                            </View>
+                        </View>
 
-                    {files.length > 0 ? (
-                        <View style={styles.listGroup}>
-                            {files.map((item) => (
-                                <View key={item.id} style={styles.fileCard}>
-                                    <View style={[styles.fileIconWrap, { backgroundColor: item.accent }]}>
-                                        <MaterialIcons name={item.icon as any} size={20} color="#FFF" />
-                                    </View>
-                                    <View style={styles.cardBody}>
-                                        <Text style={styles.itemTitle}>{item.name}</Text>
-                                        <Text style={styles.itemSubtitle}>{item.path}</Text>
-                                        {item.size ? <Text style={styles.metaText}>{item.size}</Text> : null}
-                                    </View>
-                                    <TouchableOpacity style={styles.fileMenuButton} activeOpacity={0.8}>
-                                        <MaterialIcons name="more-vert" size={18} color="#FFF" />
+                        <View style={styles.sectionHeader}>
+                            <Text style={styles.sectionTitle}>Folders</Text>
+                            <Text style={styles.sectionMeta}>Organized spaces</Text>
+                        </View>
+
+                        {folders.length > 0 ? (
+                            <View style={styles.listGroup}>
+                                {folders.map((item) => (
+                                    <TouchableOpacity activeOpacity={0.6} onPress={() => {
+                                        router.navigate({
+                                            "pathname": "/(tabs)/[folderView]",
+                                            "params": { folderView: item.name }
+                                        })
+                                    }}>
+                                        <View key={item.id} style={styles.folderCard}>
+                                            <View style={[styles.folderIconWrap, { backgroundColor: item.accent }]}>
+                                                <MaterialIcons name="folder" size={20} color="#FFF" />
+                                            </View>
+                                            <View style={styles.cardBody}>
+                                                <Text style={styles.itemTitle}>{item.name}</Text>
+                                                <Text style={styles.itemSubtitle}>{item.path}</Text>
+                                            </View>
+                                            <MaterialIcons name="chevron-right" size={22} color="#A0A0B0" />
+                                        </View>
                                     </TouchableOpacity>
-                                </View>
-                            ))}
-                        </View>
-                    ) : (
-                        <View style={styles.emptyState}>
-                            <View style={styles.emptyIconWrap}>
-                                <MaterialIcons name="upload-file" size={22} color="#FFF" />
+                                ))}
                             </View>
-                            <Text style={styles.emptyTitle}>No files uploaded</Text>
-                            <Text style={styles.emptyText}>Uploaded files will appear here in their standard path.</Text>
+                        ) : (
+                            <View style={styles.emptyState}>
+                                <View style={styles.emptyIconWrap}>
+                                    <MaterialIcons name="folder-off" size={22} color="#FFF" />
+                                </View>
+                                <Text style={styles.emptyTitle}>No folders yet</Text>
+                                <Text style={styles.emptyText}>Create a folder to start organizing your files.</Text>
+                            </View>
+                        )}
+
+                        <View style={styles.sectionHeader}>
+                            <Text style={styles.sectionTitle}>Recent uploads</Text>
+                            <Text style={styles.sectionMeta}>Latest activity</Text>
                         </View>
-                    )}
-                </ScrollView>
-            )}
-        </View>
+
+                        {userFiles.length > 0 ? (
+                            <View style={styles.listGroup}>
+                                {userFiles.map((item) => (
+                                    <View key={item.id} style={styles.fileCard}>
+                                        <View style={[styles.fileIconWrap, { backgroundColor: '#6C63FF' }]}>
+                                            <MaterialIcons
+                                                name={
+                                                    item.file_type === 'pdf'
+                                                        ? 'picture-as-pdf'
+                                                        : item.file_type === 'png'
+                                                            ? 'image'
+                                                            : 'description'
+                                                }
+                                                size={20}
+                                                color="#FFF"
+                                            />
+                                        </View>
+                                        <View style={styles.cardBody}>
+                                            <Text style={styles.itemTitle}>{item.file_name}</Text>
+                                            <Text style={styles.itemSubtitle}>{item.file_location}</Text>
+                                            {item.file_size ? <Text style={styles.metaText}>{item.file_size} MB</Text> : null}
+                                        </View>
+                                        <TouchableOpacity style={styles.fileMenuButton} activeOpacity={0.8}>
+                                            <MaterialIcons name="more-vert" size={18} color="#FFF" />
+                                        </TouchableOpacity>
+                                    </View>
+                                ))}
+                            </View>
+                        ) : (
+                            <View style={styles.emptyState}>
+                                <View style={styles.emptyIconWrap}>
+                                    <MaterialIcons name="upload-file" size={22} color="#FFF" />
+                                </View>
+                                <Text style={styles.emptyTitle}>No files uploaded</Text>
+                                <Text style={styles.emptyText}>Uploaded files will appear here in their standard path.</Text>
+                            </View>
+                        )}
+                    </ScrollView>
+                )}
+            </View>
+            <Modal
+            visible={modalVisible}
+            transparent={true}
+            animationType="fade"
+            >
+            <View style={styles.modalOverlay}>
+                <View style={styles.modalContainer}>
+                <Text style={styles.modalTitle}>Upload Files</Text>
+                
+                {asset && (
+                    <View style={styles.fileInfo}>
+                        <Text style={styles.fileName}>📄 {asset.name}</Text>
+                        <Text style={styles.fileDetails}>
+                        Type: {asset.type}
+                        </Text>
+                        <Text style={styles.fileDetails}>
+                        Size: {asset.size ? `${(Number(asset.size) / 1024).toFixed(2)} KB` : 'Unknown'}
+                        </Text>
+                    </View>
+                )}
+                <TouchableOpacity
+                    style={styles.uploadButton}
+                    onPress={() => {
+                        void PickFile().then((result) => {
+                            if (result) {
+                                setAsset(result);
+                            }
+                        });
+                    }}
+                >
+                    <Text style={styles.uploadButtonText}>Upload File</Text>
+                </TouchableOpacity>
+
+                <View style={{ marginTop: 10 }}>
+                    <TouchableOpacity
+                        style={styles.closeButton}
+                        onPress={() => setModalVisible(false)}
+                    >
+                        <Text style={styles.uploadButtonText}>Close</Text>
+                    </TouchableOpacity>
+                </View>
+                </View>
+            </View>
+            </Modal>
+        </>
     );
 };
 
@@ -460,5 +552,73 @@ const styles = StyleSheet.create({
         fontSize: 13,
         color: '#A0A0B0',
         textAlign: 'center',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: "rgba(0, 0, 0, 0.5)",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    modalContainer: {
+        width: "85%",
+        backgroundColor: "#fff",
+        borderRadius: 15,
+        padding: 20,
+        alignItems: "center",
+        elevation: 8,
+        shadowColor: "#000",
+        shadowOffset: {
+        width: 0,
+        height: 2,
+        },
+        shadowOpacity: 0.25,
+        shadowRadius: 4,
+    },
+    modalTitle: {
+        fontSize: 20,
+        fontWeight: "bold",
+        marginBottom: 20,
+    },
+    fileInfo: {
+        width: "100%",
+        backgroundColor: "#F3F4F6",
+        padding: 12,
+        borderRadius: 8,
+        marginVertical: 16,
+    },
+    fileName: {
+        fontSize: 16,
+        fontWeight: "600",
+        marginBottom: 6,
+        color: "#111827",
+    },
+    fileDetails: {
+        fontSize: 14,
+        color: "#6B7280",
+        marginTop: 2,
+    },
+    uploadButton: {
+        backgroundColor: "#2563EB",
+        paddingVertical: 12,
+        paddingHorizontal: 24,
+        borderRadius: 8,
+        marginTop: 20,
+        width: "100%",
+        alignItems: "center",
+    },
+    closeButton: {
+        backgroundColor: "#EF4444",
+        paddingVertical: 12,
+        paddingHorizontal: 24,
+        borderRadius: 8,
+        marginTop: 12,
+        width: "100%",
+        alignItems: "center",
+    },
+    uploadButtonText: {
+        color: "#fff",
+        fontSize: 16,
+        fontWeight: "600",
     },
 });
