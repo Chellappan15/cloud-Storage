@@ -15,6 +15,7 @@ import MaterialIcons from '@react-native-vector-icons/material-icons';
 import Octicons from '@react-native-vector-icons/octicons';
 import { router } from 'expo-router';
 import { AddUser, LoginUser, UserAuthDetails } from '../apiservices/api-services';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width } = Dimensions.get('window');
 
@@ -26,7 +27,8 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
 
   const login = async () => {
-    router.replace("/(tabs)")
+    router.replace("/(tabs)");
+    await AsyncStorage.setItem("token", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImNoZWxsYXBwYW4xMzVAZ21haWwuY29tIiwiaXNzIjoiY2xvdWRfc3RvcmFnZSIsInN1YiI6InVzZXJfYXV0aCIsImV4cCI6MTc4NTY3MjgxMiwiaWF0IjoxNzg1NTg2NDEyfQ.Dh_lGwIp4KNCVZWnxdhzVZW8cVmYqJiD1cYR08AWNCk");
     // if (email != "" && password != "") {
     //   const userDetails: Partial<UserAuthDetails> = {
     //     UserEmail: email,

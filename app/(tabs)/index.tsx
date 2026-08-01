@@ -13,7 +13,8 @@ import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { router } from 'expo-router';
 import {PickFile, SelectedFileDetails} from '../../utils/FilePicker';
 import { UserFilesDetails, UserFolderDetails } from '../../types/types';
-import { FetchFilesAndFolder } from '../../apiservices/api-services';
+import { FetchFilesAndFolder, FileUpload } from '../../apiservices/api-services';
+import Loader from '../../utils/Loader';
 
 type FileItem = {
     id: string;
@@ -37,39 +38,48 @@ const UploadedFilesAndFolders = () => {
         { id: 'f2', name: 'Images', path: '/Images', accent: '#FF007F' },
         { id: 'f3', name: 'Invoices', path: '/Invoices', accent: '#8B5CF6' },
     ];
+    const loading = false;
 
-    // const files: FileItem[] = [
-    //     { id: 'file1', name: 'report.pdf', path: '/Projects/report.pdf', size: '1.2 MB', icon: 'picture-as-pdf', accent: '#FF007F' },
-    //     { id: 'file2', name: 'photo.jpg', path: '/Images/photo.jpg', size: '350 KB', icon: 'image', accent: '#6C63FF' },
-    //     { id: 'file3', name: 'notes.txt', path: '/Projects/notes.txt', size: '18 KB', icon: 'description', accent: '#22C55E' },
-    // ];
     // Fetch files details
     const [userFiles, setUserFiles] = useState<UserFilesDetails[]>([]);
     const [userFolders, setUserFolders] = useState<UserFolderDetails[]>([]);
-
-    const loading = false;
-    // const totalFiles = userFiles.length;
-    // const totalFolders = folders.length;
+    
+    // File upload
+    const [uploadeFileDetails, setUploadedFileDetails] = useState<SelectedFileDetails>();
+    const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
+    const [modalVisible, setModalVisible] = useState(false);
+    const [asset, setAsset] = useState<SelectedFileDetails | null>(null);
 
 
     useEffect(() => {
         const fetchDetails = async() => {
-            const {status, message, data} = await FetchFilesAndFolder("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImNoZWxsYXBwYW4xMzVAZ21haWwuY29tIiwiaXNzIjoiY2xvdWRfc3RvcmFnZSIsInN1YiI6InVzZXJfYXV0aCIsImV4cCI6MTc4NTU4NjIzNSwiaWF0IjoxNzg1NDk5ODM1fQ.ESq10YoasDo0OJ1J36OlXXR8dGwS800bsvXNO1TnZ94");
+            const {status, message, data} = await FetchFilesAndFolder();
 
             if (status) {
                 console.log("Data: ", data)
                 setUserFiles(data?.files ?? []);
                 setUserFolders(data?.folders ?? []);
-            } else {
-                console.log(message);
             }
         }
         fetchDetails();
     }, []);
 
-    // File upload
-    const [modalVisible, setModalVisible] = useState(false);
-    const [asset, setAsset] = useState<SelectedFileDetails | null>(null);
+    const UploadFile = async(asset: SelectedFileDetails) => {
+        const formData = new FormData();
+        formData.append("file", {
+            uri: asset?.uri ?? "",
+            name: asset?.name ?? "",
+            type: asset?.type || "application/octet-stream",
+        } as any);
+
+        const result = await FileUpload(formData);
+        if (result?.success) {
+            setUploadStatus("success");
+        } else {
+            setUploadStatus("error");
+        }
+    }
+
 
     return (
         <>
@@ -114,11 +124,11 @@ const UploadedFilesAndFolders = () => {
 
                         <View style={styles.statsRow}>
                             <View style={styles.statCard}>
-                                <Text style={styles.statValue}>{userFiles.length}</Text>
+                                <Text style={styles.statValue}>{userFolders.length}</Text>
                                 <Text style={styles.statLabel}>Folders</Text>
                             </View>
                             <View style={styles.statCard}>
-                                <Text style={styles.statValue}>{userFolders.length}</Text>
+                                <Text style={styles.statValue}>{userFiles.length}</Text>
                                 <Text style={styles.statLabel}>Files</Text>
                             </View>
                             <View style={styles.statCardAccent}>
@@ -210,48 +220,129 @@ const UploadedFilesAndFolders = () => {
                 )}
             </View>
             <Modal
-            visible={modalVisible}
-            transparent={true}
-            animationType="fade"
+                visible={modalVisible}
+                transparent
+                animationType="fade"
             >
-            <View style={styles.modalOverlay}>
-                <View style={styles.modalContainer}>
-                <Text style={styles.modalTitle}>Upload Files</Text>
-                
-                {asset && (
-                    <View style={styles.fileInfo}>
-                        <Text style={styles.fileName}>📄 {asset.name}</Text>
-                        <Text style={styles.fileDetails}>
-                        Type: {asset.type}
-                        </Text>
-                        <Text style={styles.fileDetails}>
-                        Size: {asset.size ? `${(Number(asset.size) / 1024).toFixed(2)} KB` : 'Unknown'}
-                        </Text>
-                    </View>
-                )}
-                <TouchableOpacity
-                    style={styles.uploadButton}
-                    onPress={() => {
-                        void PickFile().then((result) => {
-                            if (result) {
-                                setAsset(result);
-                            }
-                        });
-                    }}
-                >
-                    <Text style={styles.uploadButtonText}>Upload File</Text>
-                </TouchableOpacity>
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContainer}>
 
-                <View style={{ marginTop: 10 }}>
-                    <TouchableOpacity
-                        style={styles.closeButton}
-                        onPress={() => setModalVisible(false)}
-                    >
-                        <Text style={styles.uploadButtonText}>Close</Text>
-                    </TouchableOpacity>
+                        {uploadStatus === "idle" && (
+                            <>
+                                <Text style={styles.modalTitle}>Upload Files</Text>
+
+                                {asset && (
+                                    <View style={styles.fileInfo}>
+                                        <Text style={styles.fileName}>
+                                            📄 {asset.name}
+                                        </Text>
+                                        <Text style={styles.fileDetails}>
+                                            Type: {asset.type}
+                                        </Text>
+                                        <Text style={styles.fileDetails}>
+                                            Size: {asset.size
+                                                ? `${(asset.size / 1024).toFixed(2)} KB`
+                                                : "Unknown"}
+                                        </Text>
+                                    </View>
+                                )}
+
+                                <TouchableOpacity
+                                    style={styles.uploadButton}
+                                    onPress={() => {
+                                        void PickFile().then((result) => {
+                                            if (result) {
+                                                setAsset(result);
+                                            }
+                                        });
+                                    }}
+                                >
+                                    <Text style={styles.uploadButtonText}>
+                                        Choose File
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {asset && (
+                                    <TouchableOpacity
+                                        style={[styles.uploadButton, { marginTop: 10 }]}
+                                        onPress={() => {
+                                                setUploadStatus("uploading");
+                                                // Upload API call
+                                                UploadFile(asset);
+                                        }}
+                                    >
+                                        <Text style={styles.uploadButtonText}>
+                                            Submit
+                                        </Text>
+                                    </TouchableOpacity>
+                                )}
+
+                                <TouchableOpacity
+                                    style={[styles.closeButton, { marginTop: 10 }]}
+                                    onPress={() => setModalVisible(false)}
+                                >
+                                    <Text style={styles.uploadButtonText}>Close</Text>
+                                </TouchableOpacity>
+                            </>
+                        )}
+
+                        {uploadStatus === "uploading" && (
+                            <>
+                                <ActivityIndicator size="large" color="#007AFF" />
+                                <Text style={{ marginTop: 15, fontSize: 16 }}>
+                                    Uploading...
+                                </Text>
+                            </>
+                        )}
+
+                        {uploadStatus === "success" && (
+                            <>
+                                <Text style={{ fontSize: 48 }}>✅</Text>
+                                <Text style={{ marginTop: 15, fontSize: 18 }}>
+                                    Upload Successful
+                                </Text>
+
+                                <TouchableOpacity
+                                    style={[styles.uploadButton, { marginTop: 20 }]}
+                                    onPress={() => {
+                                        setUploadStatus("idle");
+                                        setAsset(null);
+                                        setModalVisible(false);
+                                    }}
+                                >
+                                    <Text style={styles.uploadButtonText}>Done</Text>
+                                </TouchableOpacity>
+                            </>
+                        )}
+
+                        {uploadStatus === "error" && (
+                            <>
+                                <Text style={{ fontSize: 48 }}>❌</Text>
+                                <Text style={{ marginTop: 15, fontSize: 18 }}>
+                                    Upload Failed
+                                </Text>
+
+                                <TouchableOpacity
+                                    style={[styles.uploadButton, { marginTop: 20 }]}
+                                    onPress={() => setUploadStatus("idle")}
+                                >
+                                    <Text style={styles.uploadButtonText}>Try Again</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[styles.uploadButton, { marginTop: 10, backgroundColor: "#ff1919" }]}
+                                    onPress={() => {
+                                        setUploadStatus("idle");
+                                        setAsset(null);
+                                    }}
+                                >
+                                    <Text style={styles.uploadButtonText}>Close</Text>
+                                </TouchableOpacity>
+                            </>
+                        )}
+
+                    </View>
                 </View>
-                </View>
-            </View>
             </Modal>
         </>
     );

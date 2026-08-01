@@ -29,12 +29,12 @@ async function LoginUser(details: Partial<UserAuthDetails>): Promise<Return> {
         })
 
         if (response?.status >= 200 && response?.status < 300) {
-            const token = response?.data?.token
+            const token = response?.data?.data?.token
             asyncstorage.setItem("Token", token)
             return { status: true, message: "Login successful" }
         }
         
-        return { status: false, message: `Unexpected response status: ${response?.status}` }
+        return { status: false, message: `Unexpected response status: ${response?.data?.data?.message}` }
     }
     catch (err: any) {
         return { status: false, message: err.message ?? "Unknown error" }
@@ -50,19 +50,28 @@ async function AddUser(details: UserAuthDetails): Promise<Return> {
         })
 
         if (response?.status >= 200 && response?.status < 300) {
-            const token = response?.data?.token
-            asyncstorage.setItem("Token", token)
+            const token = response?.data?.data?.token
+            asyncstorage.setItem("Token", token);
             return { status: true, message: "Login successful" }
         }
-        return { status: false, message: `Unexpected response status: ${response?.status}` }
+        return { status: false, message: `Unexpected response status: ${response?.data?.data?.message}` }
     }
     catch (err: any) {
         return { status: false, message: err.message ?? "Unknown error" }
     }
 }
 
-const FetchFilesAndFolder = async (token: string): Promise<DataReturn>=> {
+const FetchFilesAndFolder = async (): Promise<DataReturn>=> {
     try {
+        const token: string | null = await asyncstorage.getItem("token");
+        if (!token) {
+            return {
+                "data": null,
+                "message": "Please re-authenticate",
+                "status": false
+            }
+        }
+
         const response = await axios.get(`${NetworkURL}/user/files`, {
             "headers": {
                 "auth-token": token
@@ -73,13 +82,13 @@ const FetchFilesAndFolder = async (token: string): Promise<DataReturn>=> {
             return {
                 status: true,
                 message: "Data retrieved successfully",
-                data: response?.data
+                data: response?.data?.data
             }
         }
 
         return { 
             status: false, 
-            message: `Unexpected response status: ${response?.status}`,
+            message: `Unexpected response status: ${response?.data?.message}`,
             data: null 
         }
     }
@@ -92,9 +101,47 @@ const FetchFilesAndFolder = async (token: string): Promise<DataReturn>=> {
     }
 }
 
+const FileUpload = async(formData: FormData) => {
+    try {
+        const result = await axios.post(`${NetworkURL}/user/fileupload`,
+            formData,
+            {
+                "headers": {
+                    "Content-Type": "multipart/form-data",
+                    "auth-token": await asyncstorage.getItem("token")
+                }
+            } 
+        );
+        console.log(result?.data?.data);
+
+        if (result?.data?.status) {
+            return {
+                success: true,
+                message: result?.data?.message
+            }
+        }
+
+        else {
+            return {
+                success: false,
+                message: result?.data?.message
+            }
+        }
+    }
+    catch (err: any) {
+        return {
+            success: false,
+            message:
+                err.response?.data?.message ??
+                err.message ?? "Unexpected error",
+        };
+    }
+}
+
 export {
     UserAuthDetails,
     LoginUser,
     AddUser,
-    FetchFilesAndFolder
+    FetchFilesAndFolder,
+    FileUpload
 }
