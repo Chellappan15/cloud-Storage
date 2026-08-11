@@ -16,6 +16,8 @@ import Octicons from '@react-native-vector-icons/octicons';
 import { router } from 'expo-router';
 import { AddUser, LoginUser, UserAuthDetails } from '../apiservices/api-services';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import ToastManager, { Toast } from 'toastify-react-native';
+import { toastConfig } from '../utils/ui/CustomToast';
 
 const { width } = Dimensions.get('window');
 
@@ -27,34 +29,111 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
 
   const login = async () => {
-    router.replace("/(tabs)");
-    await AsyncStorage.setItem("token", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImNoZWxsYXBwYW4xMzVAZ21haWwuY29tIiwiaXNzIjoiY2xvdWRfc3RvcmFnZSIsInN1YiI6InVzZXJfYXV0aCIsImV4cCI6MTc4NTY3MjgxMiwiaWF0IjoxNzg1NTg2NDEyfQ.Dh_lGwIp4KNCVZWnxdhzVZW8cVmYqJiD1cYR08AWNCk");
-    // if (email != "" && password != "") {
-    //   const userDetails: Partial<UserAuthDetails> = {
-    //     UserEmail: email,
-    //     Password: password
-    //   }
-    //   const { Status, Message } = await LoginUser(userDetails);
-    //   if (Status) {
-    //   } else {
-    //     console.log(Message)
-    //   }
-    // }
+    if (email === "") {
+      Toast.show({
+        type: "error",
+        text1: "Email is required",
+        position: "top",
+      });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      Toast.show({
+        type: "error",
+        text1: "Invalid email format",
+        position: "top",
+      });
+      return;
+    }
+    if (password === "") {
+      Toast.show({
+        type: "error",
+        text1: "Password is required",
+        position: "top",
+      });
+      return;
+    }
+    if (password.length < 8) {
+      Toast.show({
+        type: "error",
+        text1: "Password must be at least 8 characters",
+        position: "top",
+      });
+      return;
+    }
+    const userDetails: Partial<UserAuthDetails> = {
+      UserEmail: email,
+      Password: password
+    }
+    const res = await LoginUser(userDetails);
+    if (res?.status) {
+      router.replace("/(tabs)");
+    } else {
+      Toast.show({
+        type: "error",
+        text1: "Login failed",
+        text2: res?.message,
+        position: "top",
+      });
+    }
   }
 
   const addUser = async () => {
-    if (email != "" && password != "" && name != "") {
-      const userDetails: UserAuthDetails = {
-        UserEmail: email,
-        Password: password,
-        Name: name
-      }
-      const { Status, Message } = await AddUser(userDetails);
-      if (Status) {
-        router.replace("/(tabs)")
-      } else {
-        console.log(Message)
-      }
+    if (name === "") {
+      Toast.show({
+        type: "error",
+        text1: "Name is required",
+        position: "top",
+      });
+      return;
+    }
+    if (email === "") {
+      Toast.show({
+        type: "error",
+        text1: "Email is required",
+        position: "top",
+      });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      Toast.show({
+        type: "error",
+        text1: "Invalid email format",
+        position: "top",
+      });
+      return;
+    }
+    if (password === "") {
+      Toast.show({
+        type: "error",
+        text1: "Password is required",
+        position: "top",
+      });
+      return;
+    }
+    if (password.length < 8) {
+      Toast.show({
+        type: "error",
+        text1: "Password must be at least 8 characters",
+        position: "top",
+      });
+      return;
+    }
+    const userDetails: UserAuthDetails = {
+      UserEmail: email,
+      Password: password,
+      Name: name
+    }
+    const response = await AddUser(userDetails);
+    if (response?.status) {
+      router.replace("/(tabs)")
+    } else {
+      Toast.show({
+        type: "error",
+        text1: "Upload failed",
+        text2: response?.message,
+        position: "top",
+      });
     }
   }
 
@@ -177,7 +256,7 @@ export default function AuthScreen() {
               <MaterialIcons name="logo-apple" size={22} color="#FFF" />
             </TouchableOpacity>
           </View> */}
-
+          <ToastManager config={toastConfig} />
         </ScrollView>
       </KeyboardAvoidingView>
     </LinearGradientView>

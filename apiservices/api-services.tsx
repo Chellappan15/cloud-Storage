@@ -19,7 +19,7 @@ type DataReturn = {
     data: FilesAndFolders | null
 }
 
-const NetworkURL: string = "http://10.163.248.224:8081"
+const NetworkURL: string = "http://10.163.248.224:8085"
 
 async function LoginUser(details: Partial<UserAuthDetails>): Promise<Return> {
     try {
@@ -63,7 +63,7 @@ async function AddUser(details: UserAuthDetails): Promise<Return> {
 
 const FetchFilesAndFolder = async (): Promise<DataReturn>=> {
     try {
-        const token: string | null = await asyncstorage.getItem("token");
+        const token: string | null = await asyncstorage.getItem("Token");
         if (!token) {
             return {
                 "data": null,
@@ -85,7 +85,6 @@ const FetchFilesAndFolder = async (): Promise<DataReturn>=> {
                 data: response?.data?.data
             }
         }
-
         return { 
             status: false, 
             message: `Unexpected response status: ${response?.data?.message}`,
@@ -108,11 +107,10 @@ const FileUpload = async(formData: FormData) => {
             {
                 "headers": {
                     "Content-Type": "multipart/form-data",
-                    "auth-token": await asyncstorage.getItem("token")
+                    "auth-token": await asyncstorage.getItem("Token")
                 }
             } 
         );
-        console.log(result?.data?.data);
 
         if (result?.data?.status) {
             return {
@@ -138,10 +136,37 @@ const FileUpload = async(formData: FormData) => {
     }
 }
 
+const FileDelete = async(id: number) => {
+    const token = await asyncstorage.getItem("Token");
+    
+    const response = await axios.post(`${NetworkURL}/user/deletefile`,
+        {
+            "file_id": id
+        },
+        {
+            "headers": {
+                "auth-token": token
+            }
+        }
+    );
+    if (response.status) {
+        return {
+            status: true,
+            message: response?.data?.message
+        };
+    } else {
+        return {
+            status: false,
+            message: response?.data?.message
+        };
+    }
+}
+
 export {
     UserAuthDetails,
     LoginUser,
     AddUser,
     FetchFilesAndFolder,
-    FileUpload
+    FileUpload,
+    FileDelete
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     View,
@@ -11,10 +11,13 @@ import {
 } from 'react-native';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { router } from 'expo-router';
+import ToastManager, { Toast } from 'toastify-react-native';
 import {PickFile, SelectedFileDetails} from '../../utils/FilePicker';
 import { UserFilesDetails, UserFolderDetails } from '../../types/types';
-import { FetchFilesAndFolder, FileUpload } from '../../apiservices/api-services';
+import { FetchFilesAndFolder, FileUpload, FileDelete } from '../../apiservices/api-services';
 import Loader from '../../utils/Loader';
+import { toastConfig } from '../../utils/ui/CustomToast';
+import FileMenu from '../../utils/ui/Menu';
 
 type FileItem = {
     id: string;
@@ -32,17 +35,13 @@ type FolderItem = {
     accent: string;
 };
 
-const UploadedFilesAndFolders = () => {
-    const folders: FolderItem[] = [
-        { id: 'f1', name: 'Projects', path: '/Projects', accent: '#6C63FF' },
-        { id: 'f2', name: 'Images', path: '/Images', accent: '#FF007F' },
-        { id: 'f3', name: 'Invoices', path: '/Invoices', accent: '#8B5CF6' },
-    ];
+const UploadedFilesAndFoldersScreen = () => {
     const loading = false;
 
     // Fetch files details
     const [userFiles, setUserFiles] = useState<UserFilesDetails[]>([]);
     const [userFolders, setUserFolders] = useState<UserFolderDetails[]>([]);
+    const [refetch, setRefetch] = useState<number>(0);
     
     // File upload
     const [uploadeFileDetails, setUploadedFileDetails] = useState<SelectedFileDetails>();
@@ -50,19 +49,17 @@ const UploadedFilesAndFolders = () => {
     const [modalVisible, setModalVisible] = useState(false);
     const [asset, setAsset] = useState<SelectedFileDetails | null>(null);
 
+    const fetchDetails = async() => {
+        const {status, message, data} = await FetchFilesAndFolder();
 
-    useEffect(() => {
-        const fetchDetails = async() => {
-            const {status, message, data} = await FetchFilesAndFolder();
-
-            if (status) {
-                console.log("Data: ", data)
-                setUserFiles(data?.files ?? []);
-                setUserFolders(data?.folders ?? []);
-            }
+        if (status) {
+            setUserFiles(data?.files ?? []);
+            setUserFolders(data?.folders ?? []);
         }
+    }
+    useEffect(() => {
         fetchDetails();
-    }, []);
+    }, [refetch]);
 
     const UploadFile = async(asset: SelectedFileDetails) => {
         const formData = new FormData();
@@ -78,8 +75,28 @@ const UploadedFilesAndFolders = () => {
         } else {
             setUploadStatus("error");
         }
+        setRefetch((prev) => prev + 1);
     }
 
+    const DeleteFile = async(id: number) => {
+        const {status, message} = await FileDelete(id);
+        if (status) {
+            Toast.show({
+                type: "success",
+                text1: "File Deleted",
+                text2: "Your file has been deleted successfully.",
+                position: "top",
+            });
+        } else {
+            Toast.show({
+                type: "error",
+                text1: "Upload failed",
+                text2: message,
+                position: "top",
+            });
+        }
+        setRefetch((prev) => prev + 1);
+    }
 
     return (
         <>
@@ -142,22 +159,22 @@ const UploadedFilesAndFolders = () => {
                             <Text style={styles.sectionMeta}>Organized spaces</Text>
                         </View>
 
-                        {folders.length > 0 ? (
+                        {userFolders.length > 0 ? (
                             <View style={styles.listGroup}>
-                                {folders.map((item) => (
+                                {userFolders.map((item) => (
                                     <TouchableOpacity activeOpacity={0.6} onPress={() => {
                                         router.navigate({
                                             "pathname": "/(tabs)/[folderView]",
-                                            "params": { folderView: item.name }
+                                            "params": { folderView: item.folderName }
                                         })
-                                    }}>
+                                    }} key={item.id}>
                                         <View key={item.id} style={styles.folderCard}>
-                                            <View style={[styles.folderIconWrap, { backgroundColor: item.accent }]}>
+                                            <View style={[styles.folderIconWrap, { backgroundColor: "purple" }]}>
                                                 <MaterialIcons name="folder" size={20} color="#FFF" />
                                             </View>
                                             <View style={styles.cardBody}>
-                                                <Text style={styles.itemTitle}>{item.name}</Text>
-                                                <Text style={styles.itemSubtitle}>{item.path}</Text>
+                                                <Text style={styles.itemTitle}>{item.folderName}</Text>
+                                                <Text style={styles.itemSubtitle}>/{item.folderName}</Text>
                                             </View>
                                             <MaterialIcons name="chevron-right" size={22} color="#A0A0B0" />
                                         </View>
@@ -201,11 +218,10 @@ const UploadedFilesAndFolders = () => {
                                             <Text style={styles.itemSubtitle}>{item.file_location}</Text>
                                             {item.file_size ? <Text style={styles.metaText}>{item.file_size} MB</Text> : null}
                                         </View>
-                                        <TouchableOpacity style={styles.fileMenuButton} activeOpacity={0.8}>
-                                            <MaterialIcons name="more-vert" size={18} color="#FFF" />
-                                        </TouchableOpacity>
+                                        <FileMenu fileId={item.id} onDelete={DeleteFile} onGiveAccess={() => console.log("Give access pressed!")}/>
                                     </View>
                                 ))}
+
                             </View>
                         ) : (
                             <View style={styles.emptyState}>
@@ -344,11 +360,12 @@ const UploadedFilesAndFolders = () => {
                     </View>
                 </View>
             </Modal>
+            <ToastManager config={toastConfig} />
         </>
     );
 };
 
-export default UploadedFilesAndFolders;
+export default UploadedFilesAndFoldersScreen;
 
 const styles = StyleSheet.create({
     screen: {
@@ -586,16 +603,6 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    fileMenuButton: {
-        width: 34,
-        height: 34,
-        borderRadius: 12,
-        backgroundColor: '#1A1B2F',
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#31345E',
     },
     cardBody: {
         flex: 1,
