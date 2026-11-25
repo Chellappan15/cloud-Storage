@@ -28,13 +28,16 @@ async function LoginUser(details: Partial<UserAuthDetails>): Promise<Return> {
             password: details.Password
         })
 
-        if (response?.status >= 200 && response?.status < 300) {
+        if (response.data?.status === true) {
             const token = response?.data?.data?.token
-            asyncstorage.setItem("Token", token)
+            if (typeof token !== "string" || !token.trim()) {
+                return { status: false, message: "Server did not return a session token" }
+            }
+            await asyncstorage.setItem("Token", token)
             return { status: true, message: "Login successful" }
         }
         
-        return { status: false, message: `Unexpected response status: ${response?.data?.data?.message}` }
+        return { status: false, message: response.data?.message ?? "Authentication failed" }
     }
     catch (err: any) {
         return { status: false, message: err.message ?? "Unknown error" }
@@ -49,12 +52,15 @@ async function AddUser(details: UserAuthDetails): Promise<Return> {
             username: details.Name
         })
 
-        if (response?.status >= 200 && response?.status < 300) {
+        if (response.data?.status === true) {
             const token = response?.data?.data?.token
-            asyncstorage.setItem("Token", token);
+            if (typeof token !== "string" || !token.trim()) {
+                return { status: false, message: "Server did not return a session token" }
+            }
+            await asyncstorage.setItem("Token", token)
             return { status: true, message: "Login successful" }
         }
-        return { status: false, message: `Unexpected response status: ${response?.data?.data?.message}` }
+        return { status: false, message: response.data?.message ?? "Authentication failed" }
     }
     catch (err: any) {
         return { status: false, message: err.message ?? "Unknown error" }
@@ -136,32 +142,31 @@ const FileUpload = async(formData: FormData) => {
     }
 }
 
-const FileDelete = async(id: number) => {
-    const token = await asyncstorage.getItem("Token");
-    
-    const response = await axios.post(`${NetworkURL}/user/deletefile`,
-        {
-            "file_id": id
-        },
-        {
-            "headers": {
-                "auth-token": token
-            }
+const FileDelete = async (id: number): Promise<Return> => {
+    try {
+        const token = await asyncstorage.getItem("Token")
+        if (!token) {
+            return { status: false, message: "Please sign in again" }
         }
-    );
-    if (response.status) {
+
+        const response = await axios.post(
+            `${NetworkURL}/user/deletefile`,
+            { file_id: id },
+            { headers: { "auth-token": token } }
+        )
+
         return {
-            status: true,
-            message: response?.data?.message
-        };
-    } else {
-        return {
-            status: false,
-            message: response?.data?.message
-        };
+            status: response.data?.status === true,
+            message: response.data?.message ?? "The server did not confirm deletion",
+        }
+    } catch (error) {
+        const message = axios.isAxiosError(error)
+            ? error.response?.data?.message ?? error.message
+            : error instanceof Error ? error.message : "Could not delete the file"
+
+        return { status: false, message }
     }
 }
-
 export {
     UserAuthDetails,
     LoginUser,

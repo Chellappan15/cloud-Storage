@@ -90,7 +90,7 @@ const UploadedFilesAndFoldersScreen = () => {
         } else {
             Toast.show({
                 type: "error",
-                text1: "Upload failed",
+                text1: "Delete failed",
                 text2: message,
                 position: "top",
             });
