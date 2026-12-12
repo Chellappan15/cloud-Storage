@@ -1,5 +1,6 @@
 import axios from "axios"
 import asyncstorage from "@react-native-async-storage/async-storage"
+import { Platform } from "react-native"
 import { FilesAndFolders } from "../types/types"
 
 type UserAuthDetails = {
@@ -19,7 +20,8 @@ type DataReturn = {
     data: FilesAndFolders | null
 }
 
-const NetworkURL: string = "http://10.163.248.224:8085"
+const NetworkURL = process.env.EXPO_PUBLIC_CLOUD_STORAGE_API_URL?.trim().replace(/\/+$/, "")
+    || (Platform.OS === "android" ? "http://10.0.2.2:8085" : "http://localhost:8085")
 
 async function LoginUser(details: Partial<UserAuthDetails>): Promise<Return> {
     try {
@@ -84,7 +86,7 @@ const FetchFilesAndFolder = async (): Promise<DataReturn>=> {
             }
         })
         
-        if (response?.status >= 200 && response.status < 300) {
+        if (response.data?.status === true) {
             return {
                 status: true,
                 message: "Data retrieved successfully",
@@ -112,7 +114,7 @@ const FileUpload = async(formData: FormData) => {
             formData,
             {
                 "headers": {
-                    "Content-Type": "multipart/form-data",
+                    ...(Platform.OS === "web" ? {} : { "Content-Type": "multipart/form-data" }),
                     "auth-token": await asyncstorage.getItem("Token")
                 }
             } 
@@ -139,6 +141,29 @@ const FileUpload = async(formData: FormData) => {
                 err.response?.data?.message ??
                 err.message ?? "Unexpected error",
         };
+    }
+}
+
+const GetDownloadURL = async (id: number): Promise<Return & { url?: string }> => {
+    try {
+        const token = await asyncstorage.getItem("Token")
+        if (!token) {
+            return { status: false, message: "Please sign in again" }
+        }
+
+        const response = await axios.get(`${NetworkURL}/user/files/${id}/download`, {
+            headers: { "auth-token": token },
+        })
+        const url = response.data?.data?.url
+        if (response.data?.status === true && typeof url === "string" && url.startsWith("https://")) {
+            return { status: true, message: response.data.message, url }
+        }
+        return { status: false, message: response.data?.message ?? "Could not create a download link" }
+    } catch (error) {
+        const message = axios.isAxiosError(error)
+            ? error.response?.data?.message ?? error.message
+            : "Could not get a download link"
+        return { status: false, message }
     }
 }
 
@@ -173,5 +198,6 @@ export {
     AddUser,
     FetchFilesAndFolder,
     FileUpload,
+    GetDownloadURL,
     FileDelete
 }

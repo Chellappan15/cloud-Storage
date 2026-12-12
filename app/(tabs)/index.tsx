@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
+    Linking,
+    Platform,
     View,
     StyleSheet,
     Text,
@@ -14,8 +16,7 @@ import { router } from 'expo-router';
 import ToastManager, { Toast } from 'toastify-react-native';
 import {PickFile, SelectedFileDetails} from '../../utils/FilePicker';
 import { UserFilesDetails, UserFolderDetails } from '../../types/types';
-import { FetchFilesAndFolder, FileUpload, FileDelete } from '../../apiservices/api-services';
-import Loader from '../../utils/Loader';
+import { FetchFilesAndFolder, FileUpload, FileDelete, GetDownloadURL } from '../../apiservices/api-services';
 import { toastConfig } from '../../utils/ui/CustomToast';
 import FileMenu from '../../utils/ui/Menu';
 
@@ -36,7 +37,8 @@ type FolderItem = {
 };
 
 const UploadedFilesAndFoldersScreen = () => {
-    const loading = false;
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
 
     // Fetch files details
     const [userFiles, setUserFiles] = useState<UserFilesDetails[]>([]);
@@ -44,39 +46,67 @@ const UploadedFilesAndFoldersScreen = () => {
     const [refetch, setRefetch] = useState<number>(0);
     
     // File upload
-    const [uploadeFileDetails, setUploadedFileDetails] = useState<SelectedFileDetails>();
     const [uploadStatus, setUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
+    const [uploadError, setUploadError] = useState("");
     const [modalVisible, setModalVisible] = useState(false);
     const [asset, setAsset] = useState<SelectedFileDetails | null>(null);
 
-    const fetchDetails = async() => {
-        const {status, message, data} = await FetchFilesAndFolder();
-
-        if (status) {
-            setUserFiles(data?.files ?? []);
-            setUserFolders(data?.folders ?? []);
-        }
-    }
     useEffect(() => {
-        fetchDetails();
+        let active = true;
+        setLoading(true);
+        void FetchFilesAndFolder().then(({ status, message, data }) => {
+            if (!active) return;
+
+            if (status) {
+                setLoadError(null);
+                setUserFiles(data?.files ?? []);
+                setUserFolders(data?.folders ?? []);
+            } else {
+                setLoadError(message);
+            }
+            setLoading(false);
+        });
+        return () => { active = false; };
     }, [refetch]);
 
     const UploadFile = async(asset: SelectedFileDetails) => {
         const formData = new FormData();
-        formData.append("file", {
+        formData.append("file", asset.webFile ?? ({
             uri: asset?.uri ?? "",
             name: asset?.name ?? "",
             type: asset?.type || "application/octet-stream",
-        } as any);
+        } as unknown as Blob));
 
         const result = await FileUpload(formData);
         if (result?.success) {
             setUploadStatus("success");
+            setRefetch((prev) => prev + 1);
         } else {
+            setUploadError(result?.message ?? "Could not upload the file");
             setUploadStatus("error");
         }
-        setRefetch((prev) => prev + 1);
     }
+
+    const DownloadFile = async (id: number) => {
+        try {
+            const { url, message } = await GetDownloadURL(id);
+            if (!url) {
+                throw new Error(message);
+            }
+            if (Platform.OS === "web") {
+                window.location.assign(url);
+            } else {
+                await Linking.openURL(url);
+            }
+        } catch (error) {
+            Toast.show({
+                type: "error",
+                text1: "Download failed",
+                text2: error instanceof Error ? error.message : "Could not open the download link",
+                position: "top",
+            });
+        }
+    };
 
     const DeleteFile = async(id: number) => {
         const {status, message} = await FileDelete(id);
@@ -108,6 +138,12 @@ const UploadedFilesAndFoldersScreen = () => {
                         </View>
                         <Text style={styles.loadingTitle}>Syncing your cloud</Text>
                         <Text style={styles.loadingText}>Preparing folders and recent uploads.</Text>
+                    </View>
+                ) : loadError ? (
+                    <View style={styles.centerContent}>
+                        <Text style={styles.loadingTitle}>Could not load your files</Text>
+                        <Text style={styles.loadingText}>{loadError}</Text>
+                        <Button title="Retry" onPress={() => setRefetch((prev) => prev + 1)} />
                     </View>
                 ) : (
                     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -218,7 +254,7 @@ const UploadedFilesAndFoldersScreen = () => {
                                             <Text style={styles.itemSubtitle}>{item.file_location}</Text>
                                             {item.file_size ? <Text style={styles.metaText}>{item.file_size} MB</Text> : null}
                                         </View>
-                                        <FileMenu fileId={item.id} onDelete={DeleteFile} onGiveAccess={() => console.log("Give access pressed!")}/>
+                                        <FileMenu fileId={item.id} onDownload={DownloadFile} onDelete={DeleteFile} />
                                     </View>
                                 ))}
 
@@ -337,6 +373,7 @@ const UploadedFilesAndFoldersScreen = () => {
                                 <Text style={{ marginTop: 15, fontSize: 18 }}>
                                     Upload Failed
                                 </Text>
+                                <Text style={styles.fileDetails}>{uploadError}</Text>
 
                                 <TouchableOpacity
                                     style={[styles.uploadButton, { marginTop: 20 }]}

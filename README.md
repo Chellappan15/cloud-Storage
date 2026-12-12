@@ -1,56 +1,29 @@
-# Welcome to your Expo app 👋
+# Cloud Storage
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Cloud Storage is an Expo app for uploading, browsing, downloading, and deleting personal files. The Go API authenticates each request, MySQL indexes file metadata by owner, and Firebase Storage holds the file contents.
 
-## Get started
+- Pick a file from your device and upload up to 10 MiB.
+- Download files through links that expire after five minutes.
+- Delete your own files from the dashboard.
 
-1. Install dependencies
+[Go API repository](https://github.com/Chellappan15/Cloud-storage-Backend-application)
 
-   ```bash
-   npm install
-   ```
+## Run locally
 
-2. Start the app
+1. Start the Go API using the [backend setup guide](https://github.com/Chellappan15/Cloud-storage-Backend-application#run-locally).
+2. In this repository, install dependencies with `npm ci`.
+3. Start Expo with `npm start`. For the local browser, run `npm run web -- --port 8081` and use `http://localhost:8081`.
 
-   ```bash
-   npx expo start
-   ```
+The app defaults to `http://localhost:8085` on web and the iOS simulator, and `http://10.0.2.2:8085` on the Android Studio emulator. To override it, copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_CLOUD_STORAGE_API_URL`. On a physical device, use the API machine's LAN address and connect both devices to the same network. For a browser, set the backend's `WEB_ORIGIN` to the exact URL serving the Expo app.
 
-In the output, you'll find options to open the app in a
+## Try the file workflow
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Create an account, upload a small text file, and open its menu to download it. Compare the downloaded file to the original. Delete the file from the same menu and check that it disappears. For a cross-account check, follow the [backend API examples](https://github.com/Chellappan15/Cloud-storage-Backend-application#verify-file-ownership).
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Check the client
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npx tsc --noEmit
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The dashboard lists folder records. Browsing files inside folders and accepting shared files are outside the current client workflow.

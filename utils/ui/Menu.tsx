@@ -5,10 +5,10 @@ import MaterialIcons from '@react-native-vector-icons/material-icons';
 type Props = {
     fileId: number;
     onDelete: (id: number) => void;
-    onGiveAccess?: (id: number) => void;
+    onDownload: (id: number) => void;
 };
 
-const FileMenu = ({ fileId, onDelete, onGiveAccess }: Props) => {
+const FileMenu = ({ fileId, onDelete, onDownload }: Props) => {
     const [showMenu, setShowMenu] = useState(false);
 
     return (
@@ -44,15 +44,15 @@ const FileMenu = ({ fileId, onDelete, onGiveAccess }: Props) => {
                         style={styles.menuItem}
                         onPress={() => {
                             setShowMenu(false);
-                            onGiveAccess?.(fileId);
+                            onDownload(fileId);
                         }}
                     >
                         <MaterialIcons
-                            name="person-add-alt-1"
+                            name="file-download"
                             size={20}
                             color="#4F46E5"
                         />
-                        <Text style={styles.menuText}>Give access</Text>
+                        <Text style={styles.menuText}>Download</Text>
                     </TouchableOpacity>
                 </View>
             )}
